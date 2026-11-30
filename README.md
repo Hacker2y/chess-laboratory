@@ -1,6 +1,13 @@
 # Chess Laboratory
 
-A remote MCP server that analyzes PGN chess games with the official Stockfish 19 engine.
+A remote MCP server that analyzes chess games with the official Stockfish 19 engine. In Claude, you can attach a clear PNG screenshot of a game's move list; Claude reads the Played moves, reconstructs PGN, and sends it to this engine tool.
+
+## Using a PNG screenshot in Claude
+1. Attach the PNG image to a Claude conversation.
+2. Ask: **Analyse this game with Stockfish 19. Read the Played moves from the screenshot, reconstruct the PGN, and use the Chess Laboratory tool.**
+3. Claude's vision reads the move list and calls `analyze_chess_game` with the reconstructed PGN. You do not need to type the PGN yourself.
+
+This works only when the image clearly shows the complete Played-move list in readable order. A board-only image or a cropped/blurred move list does not contain enough information to reconstruct a whole game; Claude should ask for a clearer screenshot rather than invent moves.
 
 ## What it returns
 - Best move and move played for every ply
