@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: chess-laboratory
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: MCP_API_TOKEN
+        sync: false
