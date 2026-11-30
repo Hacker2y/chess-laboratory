@@ -14,7 +14,16 @@ from starlette.routing import Mount, Route
 
 from analysis_core import AnalysisError, analyze_pgn
 
-mcp = FastMCP("Chess Laboratory", stateless_http=True)
+render_host = os.getenv("RENDER_EXTERNAL_HOSTNAME")
+allowed_hosts = ([render_host, render_host + ":*"] if render_host else ["localhost", "localhost:*", "127.0.0.1", "127.0.0.1:*"])
+mcp = FastMCP(
+    "Chess Laboratory",
+    stateless_http=True,
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=allowed_hosts,
+    ),
+)
 analysis_semaphore = asyncio.Semaphore(1)
 
 
@@ -69,12 +78,7 @@ allowed_hosts = (
     if render_host
     else ["localhost", "localhost:*", "127.0.0.1", "127.0.0.1:*"]
 )
-mcp_asgi = mcp.streamable_http_app(
-    transport_security=TransportSecuritySettings(
-        enable_dns_rebinding_protection=True,
-        allowed_hosts=allowed_hosts,
-    )
-)
+mcp_asgi = mcp.streamable_http_app()
 
 
 @contextlib.asynccontextmanager
