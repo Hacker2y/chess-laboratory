@@ -20,7 +20,7 @@ analysis_semaphore = asyncio.Semaphore(1)
 
 @mcp.tool()
 async def analyze_chess_game(pgn: str, depth: int = 15) -> str:
-    """Analyze one complete chess game from PGN with Stockfish 19.
+    """Analyze one complete chess game from PGN with Stockfish 19. If the user attached a screenshot of a game report or move list, first read the Played moves from the image, reconstruct the game as PGN, then call this tool. Do not treat a screenshot's existing Best/Accuracy figures as Stockfish results.
 
     Returns best move, played move, evaluation before/after, centipawn loss,
     move classification, and a clearly labelled custom accuracy estimate.
