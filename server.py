@@ -1,37 +1,50 @@
 """Remote MCP endpoint for Chess Laboratory."""
-import asyncio, hmac, json, os
+import asyncio
+import contextlib
+import hmac
+import json
+import os
+
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
+
 from analysis_core import AnalysisError, analyze_pgn
 
 mcp = FastMCP("Chess Laboratory", stateless_http=True)
+analysis_semaphore = asyncio.Semaphore(1)
+
 
 @mcp.tool()
 async def analyze_chess_game(pgn: str, depth: int = 15) -> str:
-    """Analyze a complete chess game from PGN with Stockfish 19.
+    """Analyze one complete chess game from PGN with Stockfish 19.
 
     Returns best move, played move, evaluation before/after, centipawn loss,
     move classification, and a clearly labelled custom accuracy estimate.
     Depth must be between 8 and 20.
     """
     try:
-        result = await asyncio.to_thread(analyze_pgn, pgn, depth)
+        async with analysis_semaphore:
+            result = await asyncio.to_thread(analyze_pgn, pgn, depth)
         return json.dumps(result, ensure_ascii=False)
     except AnalysisError as exc:
         return json.dumps({"error": str(exc)})
     except Exception:
-        return json.dumps({"error": "Analysis could not be completed. Try a shorter PGN or lower depth."})
+        return json.dumps({"error": "Analysis could not be completed. Please try a shorter PGN or lower depth."})
+
 
 async def health(request):
     return JSONResponse({"status": "ok", "service": "Chess Laboratory"})
+
 
 class TokenAuthMiddleware:
     """Protect MCP requests with a Render environment secret; leave health public."""
     def __init__(self, app):
         self.app = app
+
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http" and scope.get("path") != "/healthz":
             expected = os.getenv("MCP_API_TOKEN", "")
@@ -48,9 +61,33 @@ class TokenAuthMiddleware:
                 return
         await self.app(scope, receive, send)
 
-mcp_asgi = mcp.streamable_http_app()
+
+# Render supplies RENDER_EXTERNAL_HOSTNAME. Locally, allow localhost only.
+render_host = os.getenv("RENDER_EXTERNAL_HOSTNAME")
+allowed_hosts = (
+    [render_host, render_host + ":*"]
+    if render_host
+    else ["localhost", "localhost:*", "127.0.0.1", "127.0.0.1:*"]
+)
+mcp_asgi = mcp.streamable_http_app(
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=allowed_hosts,
+    )
+)
+
+
+@contextlib.asynccontextmanager
+async def lifespan(app):
+    async with mcp.session_manager.run():
+        yield
+
+
 app = Starlette(
-    routes=[Route("/healthz", health, methods=["GET"]), Mount("/", app=mcp_asgi)],
-    lifespan=lambda app: mcp.session_manager.run(),
+    routes=[
+        Route("/healthz", health, methods=["GET"]),
+        Mount("/", app=mcp_asgi),
+    ],
+    lifespan=lifespan,
     middleware=[Middleware(TokenAuthMiddleware)],
 )
