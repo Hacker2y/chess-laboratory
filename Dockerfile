@@ -17,4 +17,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY analysis_core.py server.py ./
 ENV STOCKFISH_PATH=/usr/local/bin/stockfish
 EXPOSE 10000
-CMD ["sh", "-c", "uvicorn server:app --host 0.0.0.0 --port \${PORT:-10000}"]
+CMD uvicorn server:app --host 0.0.0.0 --port ${PORT:-10000}
