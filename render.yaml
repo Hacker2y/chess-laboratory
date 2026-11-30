@@ -3,7 +3,8 @@ services:
     name: chess-laboratory
     runtime: docker
     plan: free
+    region: frankfurt
     healthCheckPath: /healthz
     envVars:
       - key: MCP_API_TOKEN
-        sync: false
+        generateValue: true
